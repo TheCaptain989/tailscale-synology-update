@@ -1,0 +1,13 @@
+{
+    "cSpell.words": [
+    ],
+    "cSpell.ignoreWords": [
+        "NOANSI",
+        "configure-host",
+        "pkgs",
+        "synopkg",
+        "syno",
+        "tailscaled",
+        "tailnet"
+    ]
+}

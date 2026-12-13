@@ -1,6 +1,6 @@
 # About
 ### `tailscale-synology-update.sh`  
-Shell script for cleanly updating [Tailscale](https://tailscale.com/) on Synology DSM 7. Made to be called as a Scheduled Task.
+Shell script for cleanly updating [Tailscale](https://tailscale.com/) on Synology NAS devices. Made to be called as a Scheduled Task to automatically update Tailscale when a new version is released.
 
 The Tailscale package in Synology's Package Center is often many versions behind. This script checks [pkgs.tailscale.com](https://pkgs.tailscale.com/stable/#spks) for the latest SPK for your NAS, and if it is newer than the installed version it will:
 
@@ -89,7 +89,7 @@ Option|Argument|Description
 `--dry-run`||Report what would happen, but don't download or install
 `--track`|`<track>`|Release track: `stable` (default) or `unstable`
 `--arch`|`<arch>`|Override the detected package architecture (Ex: `x86_64`, `armv8`, `armv7`, `i686`)
-`--log-file`|`<path>`|Log file path (default: `/var/log/tailscale-update.log`)
+`--log-file`|`<path>`|Log file path (default: `/var/log/tailscale-update.log`); automatically rotated at 512,000 bytes, retaining four numbered archives
 `--no-ansi`||Force disable ANSI color codes in terminal output
 `--debug`||Enable debug output
 `--help`||Display usage and exit
@@ -119,7 +119,9 @@ By default, a log file is created for the script activity called:
 
 This is not viewable in the DSM GUI. The log filename and path can be modified with the `--log-file` command-line option.
 
+Log rotation is performed with 5 log files of 512KB each being kept.
+
 ## Notes
 - Restarting the package briefly disconnects the NAS from your tailnet. If you manage several NAS devices, scheduling them at different times is recommended.
 - If `synopkg install` refuses the package, set **Package Center > Settings > Trust Level** to *Any publisher*.
-- Tested on DSM 7.3 and 7.4 (DS918+, DS1525+).
+- Tested on DSM 7.3 and 7.4 (DS918+, DS1525+), but it should work on DSM 6 as well.

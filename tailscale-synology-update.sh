@@ -25,6 +25,8 @@ LOCK_DIR="/tmp/tailscale-update.lock"
 TRACK="stable"
 SPK_ARCH=""
 LOG_FILE="/var/log/tailscale-update.log"
+LOG_MAX_SIZE=512000
+LOG_MAX_FILES=4
 FORCE=""
 DRY_RUN=""
 NOANSI=""
@@ -88,6 +90,7 @@ Options:
   --arch <arch>        # Override the detected package architecture
                        # (e.g. x86_64, armv8, armv7, i686)
   --log-file <path>    # Log file path (default: /var/log/tailscale-update.log)
+                       # Rotates at 512,000 bytes; keeps 4 numbered archives
 
 Other:
   --no-ansi   # Force disable ANSI color codes in terminal output
@@ -218,6 +221,7 @@ function echo_ansi {
 }
 function log {
   # Write a message to the terminal and append it, timestamped, to the log file.
+  # Rotate the log when it exceeds LOG_MAX_SIZE, retaining LOG_MAX_FILES archives.
   # Error and Warn messages go to stderr. Debug messages are only shown with --debug.
 
   local msg="$*"
@@ -225,7 +229,25 @@ function log {
 
   [ "$prefix" = "Debug" ] && [ "$DEBUG" != "true" ] && return 0
 
-  echo "$(date '+%Y-%m-%d %H:%M:%S') [tailscale-update] ${msg}" 2>/dev/null >> "$LOG_FILE"
+  if ! printf '%s\n' "$(date '+%Y-%m-%d %H:%M:%S') [tailscale-update] ${msg}" >> "$LOG_FILE"; then
+    echo_ansi "Error: Could not write to log file: ${LOG_FILE}" >&2
+  else
+    local filesize
+    filesize=$(stat -c %s "$LOG_FILE")
+    if [ $filesize -gt $LOG_MAX_SIZE ]; then
+      for i in $(seq $((LOG_MAX_FILES-1)) -1 0); do
+        if [ -f "${LOG_FILE}.${i}" ]; then
+          mv -f "${LOG_FILE}.${i}" "${LOG_FILE}.$((i+1))" ||
+            echo_ansi "Error: Could not rotate log archive: ${LOG_FILE}.${i}" >&2
+        fi
+      done
+      if mv -f "$LOG_FILE" "${LOG_FILE}.0"; then
+        touch "$LOG_FILE" || echo_ansi "Error: Could not recreate log file: ${LOG_FILE}" >&2
+      else
+        echo_ansi "Error: Could not rotate log file: ${LOG_FILE}" >&2
+      fi
+    fi
+  fi
 
   case "$prefix" in
     Error|Warn) echo_ansi "$msg" >&2 ;;
@@ -416,8 +438,7 @@ function restart_tailscale {
   fi
 
   log "Restarting ${PKG_NAME} package..."
-  synopkg stop "$PKG_NAME" >/dev/null 2>&1
-  sleep 3
+  synosystemctl restart pkgctl-"${PKG_NAME}".service
   if ! synopkg start "$PKG_NAME" >/dev/null 2>&1; then
     log "Error: Failed to start ${PKG_NAME} package."
     return 2
